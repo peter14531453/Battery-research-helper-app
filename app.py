@@ -100,6 +100,12 @@ THEMES = {
     },
 }
 
+# --- Number formatting: always show 4 significant figures ---
+def fmt(value):
+    if value == 0:
+        return "0"
+    return f"{value:.4g}"
+
 # --- Page config ---
 st.set_page_config(page_title="Battery C-rate Calculator", layout="centered")
 
@@ -111,44 +117,36 @@ t = THEMES[theme_name]
 # --- Inject CSS ---
 st.markdown(f"""
 <style>
-    /* Main background */
     .stApp {{
         background-color: {t['bg']};
         color: {t['text']};
     }}
-    /* Sidebar */
     [data-testid="stSidebar"] {{
         background-color: {t['sidebar_bg']};
     }}
     [data-testid="stSidebar"] * {{
         color: {t['text']} !important;
     }}
-    /* All text */
     html, body, [class*="css"], p, span, label, div {{
         color: {t['text']};
     }}
-    /* Subtext / captions */
     .stCaption, [data-testid="stCaptionContainer"] p {{
         color: {t['subtext']} !important;
     }}
-    /* Metric labels */
     [data-testid="stMetricLabel"] p {{
         color: {t['subtext']} !important;
     }}
     [data-testid="stMetricValue"] {{
         color: {t['text']} !important;
     }}
-    /* Divider */
     hr {{
         border-color: {t['border']};
     }}
-    /* Input boxes */
     input, [data-baseweb="input"] input {{
         background-color: {t['card_bg']} !important;
         color: {t['text']} !important;
         border-color: {t['border']} !important;
     }}
-    /* Select box - closed state */
     [data-baseweb="select"] > div {{
         background-color: {t['card_bg']} !important;
         border-color: {t['border']} !important;
@@ -157,7 +155,6 @@ st.markdown(f"""
     [data-baseweb="select"] div {{
         color: {t['text']} !important;
     }}
-    /* Dropdown popover / open list */
     [data-baseweb="popover"],
     [data-baseweb="menu"],
     ul[role="listbox"],
@@ -165,26 +162,17 @@ st.markdown(f"""
         background-color: {t['card_bg']} !important;
         border: 1px solid {t['border']} !important;
     }}
-    /* Each option in the dropdown */
     [role="option"],
     [data-baseweb="menu"] li,
     [data-baseweb="list"] li {{
         background-color: {t['card_bg']} !important;
         color: {t['text']} !important;
     }}
-    /* Hovered option */
     [role="option"]:hover,
     [data-baseweb="menu"] li:hover {{
         background-color: {t['border']} !important;
         color: {t['text']} !important;
     }}
-    /* Dataframe */
-    [data-testid="stDataFrame"] {{
-        background-color: {t['card_bg']};
-        border: 1px solid {t['border']};
-        border-radius: 8px;
-    }}
-    /* Button */
     .stButton > button {{
         background-color: {t['accent']};
         color: #FFFFFF;
@@ -196,11 +184,9 @@ st.markdown(f"""
         opacity: 0.85;
         color: #FFFFFF;
     }}
-    /* Radio */
     [data-testid="stRadio"] label {{
         color: {t['text']} !important;
     }}
-    /* Headings */
     h1, h2, h3 {{
         color: {t['text']} !important;
     }}
@@ -234,50 +220,83 @@ with col1:
         st.metric("Specific capacity", f"{specific_capacity} mAh/g")
 
 with col2:
-    mass_loading = st.number_input(
-        "Mass loading (mg/cm²)",
-        min_value=0.1,
-        max_value=100.0,
-        value=2.0,
-        step=0.1,
+    # --- Mass input mode ---
+    mass_mode = st.radio(
+        "Mass input method",
+        ["Mass loading (mg/cm²)", "Total active mass (mg)"],
+        horizontal=True,
     )
 
-    area_mode = st.radio("Electrode shape", ["Enter area directly", "Circular (enter radius)"], horizontal=True)
-
-    if area_mode == "Circular (enter radius)":
-        radius = st.number_input(
-            "Electrode radius (cm)",
+    if mass_mode == "Mass loading (mg/cm²)":
+        mass_loading = st.number_input(
+            "Mass loading (mg/cm²)",
             min_value=0.01,
             max_value=100.0,
-            value=0.564,
-            step=0.01,
+            value=2.0,
+            step=0.1,
         )
-        electrode_area = math.pi * radius ** 2
-        st.caption(f"Calculated area: **{electrode_area:.4f} cm²**")
+        # Area input
+        area_mode = st.radio("Electrode shape", ["Enter area directly", "Circular (enter radius)"], horizontal=True)
+        if area_mode == "Circular (enter radius)":
+            radius = st.number_input(
+                "Electrode radius (cm)",
+                min_value=0.01, max_value=100.0, value=0.564, step=0.01,
+            )
+            electrode_area = math.pi * radius ** 2
+            st.caption(f"Calculated area: **{fmt(electrode_area)} cm²**")
+        else:
+            electrode_area = st.number_input(
+                "Electrode area (cm²)",
+                min_value=0.01, max_value=1000.0, value=1.0, step=0.01,
+            )
+        total_mass_mg = mass_loading * electrode_area
+
     else:
-        electrode_area = st.number_input(
-            "Electrode area (cm²)",
+        # User inputs total mg directly — area still needed for current density
+        total_mass_mg = st.number_input(
+            "Total active mass (mg)",
             min_value=0.01,
-            max_value=1000.0,
-            value=1.0,
-            step=0.01,
+            max_value=100000.0,
+            value=2.0,
+            step=0.1,
         )
+        area_mode = st.radio("Electrode shape", ["Enter area directly", "Circular (enter radius)"], horizontal=True, key="area_mode_2")
+        if area_mode == "Circular (enter radius)":
+            radius = st.number_input(
+                "Electrode radius (cm)",
+                min_value=0.01, max_value=100.0, value=0.564, step=0.01, key="radius_2",
+            )
+            electrode_area = math.pi * radius ** 2
+            st.caption(f"Calculated area: **{fmt(electrode_area)} cm²**")
+        else:
+            electrode_area = st.number_input(
+                "Electrode area (cm²)",
+                min_value=0.01, max_value=1000.0, value=1.0, step=0.01, key="area_2",
+            )
+        mass_loading = total_mass_mg / electrode_area
+        st.caption(f"Equivalent mass loading: **{fmt(mass_loading)} mg/cm²**")
 
 st.divider()
 
 # --- Calculation ---
+# areal capacity (mAh/cm²) = mass loading (mg/cm²) × specific capacity (mAh/g) / 1000
 areal_capacity = mass_loading * specific_capacity / 1000
 total_capacity = areal_capacity * electrode_area
 
 st.subheader("Electrode Capacity")
 m1, m2 = st.columns(2)
-m1.metric("Areal capacity", f"{areal_capacity:.4f} mAh/cm²")
-m2.metric("Total capacity", f"{total_capacity:.4f} mAh")
+m1.metric("Areal capacity", f"{fmt(areal_capacity)} mAh/cm²")
+m2.metric("Total capacity", f"{fmt(total_capacity)} mAh")
 
 st.divider()
 
-# --- Standard C-rate table ---
+# --- Unit toggle for table ---
 st.subheader("C-rate Table")
+unit = st.radio("Current unit", ["mA / mA/cm²", "A / A/cm²"], horizontal=True)
+use_amps = (unit == "A / A/cm²")
+divisor = 1000 if use_amps else 1
+cur_unit = "A" if use_amps else "mA"
+den_unit = "A/cm\u00b2" if use_amps else "mA/cm\u00b2"
 
 table_html = (
     f'<table style="width:100%; border-collapse:collapse; background-color:{t["card_bg"]}; '
@@ -285,21 +304,21 @@ table_html = (
     f'<thead><tr style="background-color:{t["border"]}; color:{t["text"]};">'
     f'<th style="padding:10px 14px; text-align:left;">C-rate</th>'
     f'<th style="padding:10px 14px; text-align:right;">Discharge time (h)</th>'
-    f'<th style="padding:10px 14px; text-align:right;">Current density (mA/cm\u00b2)</th>'
-    f'<th style="padding:10px 14px; text-align:right;">Total current (mA)</th>'
+    f'<th style="padding:10px 14px; text-align:right;">Current density ({den_unit})</th>'
+    f'<th style="padding:10px 14px; text-align:right;">Total current ({cur_unit})</th>'
     f'</tr></thead><tbody>'
 )
 
 for c in C_RATES:
     discharge_time = 1 / c
-    current_density = c * areal_capacity
-    total_current = current_density * electrode_area
+    current_density = (c * areal_capacity) / divisor
+    total_current = (current_density * electrode_area)
     table_html += (
         f'<tr>'
         f'<td style="padding:8px 14px;">{c}C</td>'
-        f'<td style="padding:8px 14px; text-align:right;">{discharge_time:.2f}</td>'
-        f'<td style="padding:8px 14px; text-align:right;">{current_density:.4f}</td>'
-        f'<td style="padding:8px 14px; text-align:right;">{total_current:.4f}</td>'
+        f'<td style="padding:8px 14px; text-align:right;">{fmt(discharge_time)}</td>'
+        f'<td style="padding:8px 14px; text-align:right;">{fmt(current_density)}</td>'
+        f'<td style="padding:8px 14px; text-align:right;">{fmt(total_current)}</td>'
         f'</tr>'
     )
 
@@ -329,12 +348,18 @@ with custom_col:
 with button_col:
     calculate = st.button("Calculate", use_container_width=True)
 
+custom_unit = st.radio("Current unit ", ["mA / mA/cm²", "A / A/cm²"], horizontal=True, key="custom_unit")
+custom_use_amps = (custom_unit == "A / A/cm²")
+custom_divisor = 1000 if custom_use_amps else 1
+custom_cur_unit = "A" if custom_use_amps else "mA"
+custom_den_unit = "A/cm²" if custom_use_amps else "mA/cm²"
+
 if calculate:
     custom_time = 1 / custom_c
-    custom_density = custom_c * areal_capacity
+    custom_density = (custom_c * areal_capacity) / custom_divisor
     custom_current = custom_density * electrode_area
 
     r1, r2, r3 = st.columns(3)
-    r1.metric("Discharge time", f"{custom_time:.4f} h")
-    r2.metric("Current density", f"{custom_density:.4f} mA/cm²")
-    r3.metric("Total current", f"{custom_current:.4f} mA")
+    r1.metric("Discharge time", f"{fmt(custom_time)} h")
+    r2.metric(f"Current density ({custom_den_unit})", fmt(custom_density))
+    r3.metric(f"Total current ({custom_cur_unit})", fmt(custom_current))
