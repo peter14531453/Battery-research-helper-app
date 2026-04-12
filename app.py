@@ -1,6 +1,5 @@
 import math
 import streamlit as st
-import pandas as pd
 
 # --- Cathode material library (practical specific capacities in mAh/g) ---
 CATHODE_MATERIALS = {
@@ -280,20 +279,32 @@ st.divider()
 # --- Standard C-rate table ---
 st.subheader("C-rate Table")
 
-rows = []
+table_html = (
+    f'<table style="width:100%; border-collapse:collapse; background-color:{t["card_bg"]}; '
+    f'color:{t["text"]}; border-radius:8px; overflow:hidden; font-size:15px;">'
+    f'<thead><tr style="background-color:{t["border"]}; color:{t["text"]};">'
+    f'<th style="padding:10px 14px; text-align:left;">C-rate</th>'
+    f'<th style="padding:10px 14px; text-align:right;">Discharge time (h)</th>'
+    f'<th style="padding:10px 14px; text-align:right;">Current density (mA/cm\u00b2)</th>'
+    f'<th style="padding:10px 14px; text-align:right;">Total current (mA)</th>'
+    f'</tr></thead><tbody>'
+)
+
 for c in C_RATES:
     discharge_time = 1 / c
     current_density = c * areal_capacity
     total_current = current_density * electrode_area
-    rows.append({
-        "C-rate": f"{c}C",
-        "Discharge time (h)": round(discharge_time, 2),
-        "Current density (mA/cm²)": round(current_density, 4),
-        "Total current (mA)": round(total_current, 4),
-    })
+    table_html += (
+        f'<tr>'
+        f'<td style="padding:8px 14px;">{c}C</td>'
+        f'<td style="padding:8px 14px; text-align:right;">{discharge_time:.2f}</td>'
+        f'<td style="padding:8px 14px; text-align:right;">{current_density:.4f}</td>'
+        f'<td style="padding:8px 14px; text-align:right;">{total_current:.4f}</td>'
+        f'</tr>'
+    )
 
-df = pd.DataFrame(rows)
-st.dataframe(df, width='stretch', hide_index=True)
+table_html += '</tbody></table>'
+st.markdown(table_html, unsafe_allow_html=True)
 
 st.divider()
 
