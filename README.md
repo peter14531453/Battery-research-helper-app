@@ -1,0 +1,1 @@
+This software is used as a calculation tool for battery research.
